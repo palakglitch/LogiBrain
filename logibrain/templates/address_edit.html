@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Edit address{% endblock %}
+{% block content %}
+<div class="auth-wrap card-lb">
+  <h3>Edit address</h3>
+  <form method="post" novalidate>
+    <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+    <div class="mb-3"><label class="form-label" for="address_type">Type</label>
+      <select class="form-select" id="address_type" name="address_type" style="border-radius:12px">
+        {% for t in types %}<option value="{{ t }}" {{ 'selected' if a['address_type'] == t }}>{{ t }}</option>{% endfor %}
+      </select></div>
+    <div class="mb-4"><label class="form-label" for="full_address">Full address</label>
+      <textarea class="form-control" id="full_address" name="full_address" rows="3" maxlength="250" required>{{ a['full_address'] }}</textarea></div>
+    <div class="d-flex gap-2">
+      <button class="btn btn-lb" type="submit">Save changes</button>
+      <a class="btn btn-ghost" href="{{ url_for('address.index') }}">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

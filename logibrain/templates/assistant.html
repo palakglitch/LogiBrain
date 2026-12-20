@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}AI assistant{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+  <div><h2 class="mb-0">AI delivery assistant</h2>
+    <p class="text-soft mb-0">Ask about your parcels. Answers come from your LOGIBRAIN account only.</p></div>
+  <a class="btn btn-ghost btn-sm" href="{{ url_for('assistant.index') }}">New chat</a>
+</div>
+
+<div class="card-lb chat" id="chat" data-url="{{ url_for('assistant.ask') }}" data-csrf="{{ csrf_token }}">
+  <div class="chat-log" id="log" aria-live="polite">
+    <div class="bubble bot">Hi {{ current_user['name'].split()[0] }}! I can tell you where a parcel is, when it will arrive, what a status means, and how to choose a delivery slot. What would you like to know?
+      <div class="chips">{% for c in chips %}<button type="button" class="pill chip">{{ c }}</button>{% endfor %}</div>
+    </div>
+  </div>
+  <form id="form" class="chat-form" autocomplete="off">
+    <label class="visually-hidden" for="msg">Your question</label>
+    <input class="form-control" id="msg" maxlength="300" placeholder="Type your question, for example: When will LB2026001 arrive?" required>
+    <button class="btn btn-lb" type="submit" id="send">Send</button>
+  </form>
+</div>
+<p class="demo-note mt-2">The assistant uses demonstration data. It can't see inside a real courier's systems.</p>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  const chat = document.getElementById("chat"), log = document.getElementById("log");
+  const form = document.getElementById("form"), input = document.getElementById("msg"), send = document.getElementById("send");
+
+  function bubble(who, text, links, chips) {
+    const div = document.createElement("div");
+    div.className = "bubble " + who;
+    div.appendChild(document.createTextNode(text));
+    if (links && links.length) {
+      const row = document.createElement("div"); row.className = "chips";
+      links.forEach(l => { const a = document.createElement("a"); a.className = "pill"; a.href = l.url; a.textContent = l.label; row.appendChild(a); });
+      div.appendChild(row);
+    }
+    if (chips && chips.length) div.appendChild(chipRow(chips));
+    log.appendChild(div);
+    log.scrollTop = log.scrollHeight;
+  }
+  function chipRow(chips) {
+    const row = document.createElement("div"); row.className = "chips";
+    chips.forEach(c => { const b = document.createElement("button"); b.type = "button"; b.className = "pill chip"; b.textContent = c; row.appendChild(b); });
+    return row;
+  }
+  async function ask(text) {
+    text = text.trim(); if (!text) return;
+    bubble("user", text);
+    input.value = ""; send.disabled = true;
+    const body = new FormData();
+    body.append("_csrf", chat.dataset.csrf); body.append("message", text);
+    try {
+      const r = await fetch(chat.dataset.url, { method: "POST", body });
+      if (!r.ok) throw new Error(r.status);
+      const d = await r.json();
+      bubble("bot", d.text, d.links, d.chips);
+    } catch (e) {
+      bubble("bot", "Something went wrong. Reload the page and try again.");
+    }
+    send.disabled = false; input.focus();
+  }
+  form.addEventListener("submit", e => { e.preventDefault(); ask(input.value); });
+  log.addEventListener("click", e => { const b = e.target.closest(".chip"); if (b) ask(b.textContent); });
+})();
+</script>
+{% endblock %}

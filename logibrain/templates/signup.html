@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Sign up{% endblock %}
+{% block content %}
+<div class="auth-wrap card-lb">
+  <h3>Create your account</h3>
+  <p class="text-soft">Track parcels, plan deliveries and ask the assistant.</p>
+  <form method="post" novalidate>
+    <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+    <div class="mb-3"><label class="form-label" for="name">Full name</label>
+      <input class="form-control" id="name" name="name" value="{{ form.get('name', '') }}" required autocomplete="name"></div>
+    <div class="mb-3"><label class="form-label" for="email">Email</label>
+      <input class="form-control" type="email" id="email" name="email" value="{{ form.get('email', '') }}" required autocomplete="email"></div>
+    <div class="mb-3"><label class="form-label" for="phone">Phone (10 digits)</label>
+      <input class="form-control" id="phone" name="phone" inputmode="numeric" maxlength="10" value="{{ form.get('phone', '') }}" required autocomplete="tel"></div>
+    <div class="mb-3"><label class="form-label" for="password">Password</label>
+      <input class="form-control" type="password" id="password" name="password" required autocomplete="new-password">
+      <div class="form-text">At least 8 characters, with a letter and a number.</div></div>
+    <div class="mb-4"><label class="form-label" for="confirm">Confirm password</label>
+      <input class="form-control" type="password" id="confirm" name="confirm" required autocomplete="new-password"></div>
+    <button class="btn btn-lb w-100" type="submit">Create account</button>
+  </form>
+  <p class="text-center mt-3 mb-0">Already registered? <a href="{{ url_for('auth.login') }}">Log in</a></p>
+</div>
+{% endblock %}

@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Track parcel{% endblock %}
+{% block content %}
+<h2>Where is my parcel?</h2>
+<p class="text-soft">Enter your tracking ID to see its journey.</p>
+<form class="card-lb d-flex gap-2 flex-wrap mb-4" method="post">
+  <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+  <label class="visually-hidden" for="tid">Tracking ID</label>
+  <input class="form-control flex-grow-1" id="tid" name="tracking_id" placeholder="e.g. LB2026001" required maxlength="20" autofocus>
+  <button class="btn btn-lb" type="submit">Track parcel</button>
+</form>
+{% if missing %}
+<div class="card-lb mb-4 d-flex justify-content-between align-items-center flex-wrap gap-2">
+  <span>Is {{ missing }} a real order? Add it to track it live.</span>
+  <a class="btn btn-lb btn-sm" href="{{ url_for('parcels.add', number=missing) }}">Track this number</a>
+</div>
+{% endif %}
+
+<div class="card-lb">
+  <div class="d-flex justify-content-between align-items-center mb-2"><h5 class="mb-0">Your parcels</h5><a class="btn btn-ghost btn-sm" href="{{ url_for('parcels.add') }}">Add a real parcel</a></div>
+  {% if recent %}
+  <ul class="activity">
+    {% for p in recent %}
+    <li class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <span><a class="fw-bold" href="{{ url_for('tracking.details', tracking_id=p['tracking_id']) }}">{{ p['tracking_id'] }}</a>
+        <span class="text-soft"> · {{ p['parcel_name'] }}</span></span>
+      <span class="st {{ p['current_status']|status_class }}">{{ p['current_status'] }}</span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}<p class="text-soft mb-0">You have no parcels yet.</p>{% endif %}
+</div>
+{% endblock %}

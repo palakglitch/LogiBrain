@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Notifications{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+  <div><h2 class="mb-0">Notifications</h2><p class="text-soft mb-0">Updates about your parcels and delivery slots.</p></div>
+  <form method="post" action="{{ url_for('notifications.read_all') }}" class="m-0">
+    <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+    <button class="btn btn-ghost btn-sm" type="submit" {{ 'disabled' if not unread_count }}>Mark all as read</button>
+  </form>
+</div>
+<div class="filter-pills mb-3">
+  <a class="pill {{ 'on' if not only_unread }}" href="{{ url_for('notifications.index') }}">All</a>
+  <a class="pill {{ 'on' if only_unread }}" href="{{ url_for('notifications.index', filter='unread') }}">Unread ({{ unread_count }})</a>
+</div>
+<div class="card-lb">
+  {% for n in items %}
+  <div class="notice {{ 'unread' if not n['is_read'] }}">
+    <div class="body"><div class="msg">{{ n['message'] }}</div><div class="text-soft small">{{ n['timestamp']|pretty_dt }}</div></div>
+    {% if not n['is_read'] %}
+    <form method="post" action="{{ url_for('notifications.read_one', notification_id=n['notification_id'], filter='unread' if only_unread else None) }}" class="m-0">
+      <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+      <button class="btn btn-ghost btn-sm" type="submit">Mark as read</button>
+    </form>
+    {% endif %}
+  </div>
+  {% else %}
+  <p class="text-soft mb-0">{{ "You're all caught up." if only_unread else 'No notifications yet. Parcel and slot updates will appear here.' }}</p>
+  {% endfor %}
+</div>
+{% endblock %}

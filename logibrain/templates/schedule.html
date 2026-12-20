@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}Delivery slot{% endblock %}
+{% block content %}
+<a href="{{ url_for('tracking.details', tracking_id=p['tracking_id']) }}" class="text-soft small">&larr; Back to parcel</a>
+<div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mt-2 mb-3">
+  <div><h2 class="mb-0">{{ p['parcel_name'] }}</h2><div class="text-soft">Tracking ID {{ p['tracking_id'] }}</div></div>
+  <span class="st {{ p['current_status']|status_class }} fs-6">{{ p['current_status'] }}</span>
+</div>
+
+{% if existing %}
+<div class="card-lb mb-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+  <div>
+    <div class="text-soft small">Your delivery slot</div>
+    <div class="fs-5 fw-bold">{{ existing['preferred_date']|pretty_date }}, {{ existing['preferred_time'] }}
+      <span class="st st-green ms-1">{{ existing['schedule_status'] }}</span></div>
+    <div class="text-soft">{{ existing['delivery_address'] or 'Address on the original order' }}</div>
+  </div>
+  {% if can_change %}
+  <form method="post" action="{{ url_for('schedule.remove', tracking_id=p['tracking_id']) }}" class="m-0"
+        onsubmit="return confirm('Remove your delivery slot?');">
+    <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+    <button class="btn btn-ghost btn-sm" type="submit">Remove slot</button>
+  </form>
+  {% endif %}
+</div>
+{% endif %}
+
+{% if not can_change %}
+<div class="alert alert-info rounded-3">
+  {% if p['current_status'] == 'Out for Delivery' %}This parcel is out for delivery, so its slot can't be changed now.
+  {% else %}This parcel is {{ p['current_status']|lower }}, so there is nothing to schedule.{% endif %}
+</div>
+{% else %}
+<form method="post" class="card-lb">
+  <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+  <h5>{{ 'Pick a new slot' if existing else 'Pick a delivery slot' }}</h5>
+  <p class="text-soft">
+    {% if pred.available %}The AI estimate is {{ pred.eta_text }}. Slots before then are unavailable, and the recommended one is the first free slot after it.
+    {% else %}The courier expects delivery on {{ p['estimated_delivery']|pretty_date }}. The recommended slot is the first free one after that.{% endif %}
+  </p>
+  <div class="table-responsive mb-3"><table class="slot-grid"><tbody>
+    {% for d in days %}
+    <tr><th scope="row">{{ d.title }}</th>
+      {% for c in d.cells %}
+      <td>
+        <input class="slot-input" type="radio" name="slot" id="s{{ loop.index0 }}-{{ d.title|replace(' ', '') }}" value="{{ c.value }}"
+               {% if c.reason %}disabled{% endif %} {% if c.value == selected and not c.reason %}checked{% endif %} required>
+        <label class="slot-label {{ 'rec' if c.recommended }}" for="s{{ loop.index0 }}-{{ d.title|replace(' ', '') }}" title="{{ c.tooltip }}">
+          {{ c.label }}<small>{{ c.reason or ('Recommended' if c.recommended else '') }}</small></label>
+      </td>
+      {% endfor %}
+    </tr>
+    {% endfor %}
+  </tbody></table></div>
+
+  <div class="mb-3" style="max-width:520px">
+    <label class="form-label" for="address_id">Deliver to</label>
+    <select class="form-select" id="address_id" name="address_id" style="border-radius:12px">
+      <option value="">Address on the original order</option>
+      {% for a in addresses %}<option value="{{ a['address_id'] }}">{{ a['address_type'] }}: {{ a['full_address'][:60] }}</option>{% endfor %}
+    </select>
+    {% if not addresses %}<div class="form-text">No saved addresses yet. <a href="{{ url_for('address.index') }}">Add one</a>.</div>{% endif %}
+  </div>
+  <button class="btn btn-lb" type="submit">{{ 'Change my slot' if existing else 'Confirm this slot' }}</button>
+  <p class="demo-note mt-3 mb-0">{% if p['source'] == 'live' %}This slot is your own reminder inside LOGIBRAIN. It is not sent to the courier, so the courier may still deliver at another time.{% else %}Availability and confirmation are simulated. A real service would confirm with the courier.{% endif %}</p>
+</form>
+{% endif %}
+{% endblock %}

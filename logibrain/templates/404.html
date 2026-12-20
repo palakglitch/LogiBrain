@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Not found{% endblock %}
+{% block content %}
+<div class="auth-wrap card-lb text-center">
+  <h3>We couldn't find that page</h3>
+  <p class="text-soft">The parcel or page doesn't exist, or it isn't on your account.</p>
+  {% if current_user %}<a class="btn btn-lb" href="{{ url_for('tracking.track') }}">Track a parcel</a>
+  {% else %}<a class="btn btn-lb" href="{{ url_for('main.landing') }}">Go home</a>{% endif %}
+</div>
+{% endblock %}

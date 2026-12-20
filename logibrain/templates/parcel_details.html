@@ -1,0 +1,141 @@
+{% extends "base.html" %}
+{% block title %}{{ p['tracking_id'] }}{% endblock %}
+{% block head %}{% if route %}<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">{% endif %}{% endblock %}
+{% block content %}
+<a href="{{ url_for('tracking.track') }}" class="text-soft small">&larr; Track another parcel</a>
+<div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mt-2 mb-3">
+  <div>
+    <h2 class="mb-0">{{ p['parcel_name'] }}</h2>
+    <div class="text-soft">Tracking ID {{ p['tracking_id'] }}
+      {% if p['source'] == 'live' %}<span class="st st-purple ms-1">Live tracking</span>{% else %}<span class="st st-grey ms-1">Demo parcel</span>{% endif %}</div>
+  </div>
+  <span class="st {{ p['current_status']|status_class }} fs-6">{{ p['current_status'] }}</span>
+</div>
+
+{% if p['current_status'] == 'Delayed' %}
+<div class="alert alert-danger rounded-3">This parcel is delayed{% if latest %} at {{ latest['location'] }}{% endif %}. The expected date below may change.</div>
+{% elif p['current_status'] in ('Cancelled', 'Returned') %}
+<div class="alert alert-secondary rounded-3">This parcel was {{ p['current_status']|lower }}. No further delivery is planned.</div>
+{% elif p['current_status'] == 'Delivery Attempted' %}
+<div class="alert alert-warning rounded-3">A delivery attempt was made. Check your delivery options.</div>
+{% endif %}
+
+{% if p['source'] == 'live' %}
+<div class="card-lb mb-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+  <div class="text-soft small">Real status from a tracking service. Last checked {{ p['last_synced']|pretty_dt }}.</div>
+  <div class="d-flex gap-2">
+    <form method="post" action="{{ url_for('parcels.refresh', tracking_id=p['tracking_id']) }}" class="m-0">
+      <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+      <button class="btn btn-lb btn-sm" type="submit" {{ 'disabled' if refresh_wait }}>{{ 'Refresh in ~' ~ refresh_wait ~ ' min' if refresh_wait else 'Refresh status' }}</button>
+    </form>
+    <form method="post" action="{{ url_for('parcels.stop', tracking_id=p['tracking_id']) }}" class="m-0"
+          onsubmit="return confirm('Stop tracking and remove this parcel?');">
+      <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+      <button class="btn btn-ghost btn-sm" type="submit">Stop tracking</button>
+    </form>
+  </div>
+</div>
+{% endif %}
+<div class="card-lb mb-3">
+  <dl class="detail-grid mb-0">
+    <div><dt>Courier</dt><dd>{{ p['courier_name'] }}</dd></div>
+    <div><dt>From</dt><dd>{{ p['origin'] }}</dd></div>
+    <div><dt>To</dt><dd>{{ p['destination'] }}</dd></div>
+    <div><dt>Dispatched</dt><dd>{{ p['dispatch_date']|pretty_date }}</dd></div>
+    <div><dt>Expected delivery</dt><dd>{{ p['estimated_delivery']|pretty_date }}</dd></div>
+    <div><dt>Latest update</dt><dd>{% if latest %}{{ latest['status'] }}, {{ latest['location'] }}<br><span class="text-soft small">{{ latest['timestamp']|pretty_dt }}</span>{% else %}No updates yet{% endif %}</dd></div>
+  </dl>
+</div>
+
+<div class="card-lb mb-3">
+  <h5>Delivery prediction</h5>
+  {% if pred.available %}
+    <div class="row g-3 align-items-start">
+      <div class="col-md-6">
+        <div class="text-soft small">Most likely arrival</div>
+        <div class="fs-4 fw-bold">{{ pred.eta_text }}</div>
+        <div class="text-soft">Likely range: {{ pred.range_text }}</div>
+        <div class="mt-2">Confidence: <strong>{{ pred.confidence }}</strong> · about {{ pred.hours }} hours from now</div>
+        {% if pred.courier_date %}
+        <div class="mt-2 text-soft">Courier's estimate: {{ pred.courier_date.strftime('%d %b %Y') }}
+          ({{ 'matches' if pred.matches_courier else 'differs from' }} this prediction)</div>
+        {% endif %}
+      </div>
+      <div class="col-md-6">
+        <div class="text-soft small mb-1">What the model used</div>
+        <ul class="small mb-0 ps-3">
+          {% for label, value in pred.inputs %}<li><strong>{{ label }}:</strong> {{ value }}</li>{% endfor %}
+        </ul>
+      </div>
+    </div>
+    <p class="demo-note mt-3 mb-0">Estimated by a Random Forest model trained on sample delivery data. It does not use live courier data.
+      <a href="{{ url_for('ai.model_info') }}">See how accurate it is</a>.</p>
+  {% else %}
+    <p class="text-soft mb-0">{{ pred.reason }}</p>
+  {% endif %}
+</div>
+
+<div class="card-lb mb-3">
+  <h5>Delivery slot</h5>
+  {% if schedule %}
+    <p class="mb-1 fw-bold">{{ schedule['preferred_date']|pretty_date }}, {{ schedule['preferred_time'] }}
+      <span class="st st-green ms-1">{{ schedule['schedule_status'] }}</span></p>
+    <p class="text-soft mb-2">{{ schedule['delivery_address'] or 'Address on the original order' }}</p>
+  {% else %}
+    <p class="text-soft">No delivery slot chosen yet.</p>
+  {% endif %}
+  {% if can_schedule %}
+    <a class="btn btn-lb btn-sm" href="{{ url_for('schedule.manage', tracking_id=p['tracking_id']) }}">{{ 'Change slot' if schedule else 'Choose a slot' }}</a>
+  {% elif schedule %}
+    <a class="btn btn-ghost btn-sm" href="{{ url_for('schedule.manage', tracking_id=p['tracking_id']) }}">View slot details</a>
+  {% endif %}
+</div>
+
+<div class="card-lb mb-3">
+  <h5 class="mb-4">Parcel journey</h5>
+  <ol class="stepper">
+    {% for s in stages %}
+    <li class="{{ s.state }}">{{ s.name }}{% if s.time %}<small>{{ s.time|pretty_dt }}</small>{% endif %}</li>
+    {% endfor %}
+  </ol>
+</div>
+
+{% if route %}
+<div class="card-lb mb-3">
+  <h5>Route map</h5>
+  <div id="map" role="img" aria-label="Map of the parcel's route from {{ p['origin'] }} to {{ p['destination'] }}"></div>
+  <p class="demo-note mt-2 mb-0">Solid line: where the parcel has been. Dashed line: the rest of the way. Lines join hub cities in a straight line and do not follow real roads.</p>
+</div>
+{% endif %}
+
+<div class="card-lb">
+  <h5>Tracking history</h5>
+  {% if history %}
+  <ul class="history">
+    {% for h in history %}
+    <li><div class="fw-bold">{{ h['status'] }}</div>
+        <div class="text-soft small">{{ h['location'] }} · {{ h['timestamp']|pretty_dt }}</div>{% if h['details'] %}<div class="small">{{ h['details'] }}</div>{% endif %}</li>
+    {% endfor %}
+  </ul>
+  {% else %}<p class="text-soft mb-0">No tracking updates yet.</p>{% endif %}
+  <p class="demo-note mt-3 mb-0">{% if p['source'] == 'live' %}Live data from a third-party tracking service. Updates can lag behind the courier.{% else %}Demonstration data. Not connected to a real courier.{% endif %}</p>
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% if route %}
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+  const r = {{ route|tojson }};
+  const map = L.map("map", { scrollWheelZoom: false });
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 12, attribution: "&copy; OpenStreetMap contributors" }).addTo(map);
+  const ll = p => [p.lat, p.lng], all = r.done.concat([r.dest]).map(ll);
+  if (r.done.length > 1) L.polyline(r.done.map(ll), { color: "#3B5BFF", weight: 4 }).addTo(map);
+  if (r.remaining.length) L.polyline(r.remaining.map(ll), { color: "#7A4DF6", weight: 4, dashArray: "8 8" }).addTo(map);
+  r.done.forEach(p => L.circleMarker(ll(p), { radius: 6, color: "#3B5BFF", fillColor: "#fff", fillOpacity: 1, weight: 3 }).bindTooltip(p.name).addTo(map));
+  L.circleMarker(ll(r.dest), { radius: 7, color: "#0F1B3D", fillColor: "#0F1B3D", fillOpacity: 1 }).bindTooltip("Destination: " + r.dest.name).addTo(map);
+  L.circleMarker(ll(r.current), { radius: 10, color: "#7A4DF6", fillColor: "#7A4DF6", fillOpacity: .9 }).bindTooltip("Last known: " + r.current.name, { permanent: true, direction: "top" }).addTo(map);
+  map.fitBounds(all, { padding: [40, 40], maxZoom: 7 });
+</script>
+{% endif %}
+{% endblock %}

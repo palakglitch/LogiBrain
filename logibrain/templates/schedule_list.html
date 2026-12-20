@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Deliveries{% endblock %}
+{% block content %}
+<h2>Plan your deliveries</h2>
+<p class="text-soft">Choose when you want each active parcel to arrive.</p>
+<div class="card-lb">
+  {% if rows %}
+  <div class="table-responsive"><table class="table align-middle mb-0">
+    <thead><tr><th>Parcel</th><th>Status</th><th>Your slot</th><th></th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr>
+        <td><div class="fw-bold">{{ r['parcel_name'] }}</div><div class="text-soft small">{{ r['tracking_id'] }}</div></td>
+        <td><span class="st {{ r['current_status']|status_class }}">{{ r['current_status'] }}</span></td>
+        <td>{% if r['preferred_date'] %}{{ r['preferred_date']|pretty_date }}<br><span class="text-soft small">{{ r['preferred_time'] }} · {{ r['schedule_status'] }}</span>
+            {% else %}<span class="text-soft">Not chosen</span>{% endif %}</td>
+        <td class="text-end">
+          {% if r['current_status'] in schedulable %}
+            <a class="btn btn-lb btn-sm" href="{{ url_for('schedule.manage', tracking_id=r['tracking_id']) }}">{{ 'Change slot' if r['preferred_date'] else 'Choose slot' }}</a>
+          {% else %}
+            <a class="btn btn-ghost btn-sm" href="{{ url_for('schedule.manage', tracking_id=r['tracking_id']) }}">View</a>
+          {% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody></table></div>
+  {% else %}<p class="text-soft mb-0">You have no active parcels to schedule.</p>{% endif %}
+  <p class="demo-note mt-3 mb-0">Slot availability is simulated. A real service would confirm with the courier.</p>
+</div>
+{% endblock %}

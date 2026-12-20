@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}AI model{% endblock %}
+{% block content %}
+<h2>How the delivery prediction works</h2>
+<p class="text-soft">LOGIBRAIN estimates the hours left before delivery with a Random Forest regression model.</p>
+
+{% if not m %}
+<div class="card-lb">
+  <p class="mb-2">The model has not been trained yet. In your Command Prompt, run:</p>
+  <pre class="mb-0">python ml/generate_data.py
+python ml/train_model.py</pre>
+</div>
+{% else %}
+<div class="row g-3 mb-3">
+  <div class="col-6 col-lg-3"><div class="card-lb stat"><div class="num">{{ m.mae_hours }} h</div><div class="lbl">Average error (MAE)</div></div></div>
+  <div class="col-6 col-lg-3"><div class="card-lb stat"><div class="num">{{ m.rmse_hours }} h</div><div class="lbl">RMSE</div></div></div>
+  <div class="col-6 col-lg-3"><div class="card-lb stat"><div class="num">{{ m.r2 }}</div><div class="lbl">R² on test data</div></div></div>
+  <div class="col-6 col-lg-3"><div class="card-lb stat"><div class="num">{{ m.baseline_mae_hours }} h</div><div class="lbl">Error if we guessed the average</div></div></div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-7"><div class="card-lb">
+    <h5>What matters most to the prediction</h5>
+    <canvas id="imp" height="220" aria-label="Feature importance chart" role="img"></canvas>
+  </div></div>
+  <div class="col-lg-5"><div class="card-lb">
+    <h5>Training details</h5>
+    <dl class="mb-0">
+      <dt class="small text-soft">Algorithm</dt><dd>{{ m.algorithm }}, {{ m.n_trees }} trees</dd>
+      <dt class="small text-soft">Data</dt><dd>{{ m.rows_total }} sample deliveries ({{ m.rows_train }} to train, {{ m.rows_test }} to test)</dd>
+      <dt class="small text-soft">Cross-validation R² (5 folds)</dt><dd>{{ m.cv_r2_mean }}</dd>
+      <dt class="small text-soft">Trained on</dt><dd>{{ m.trained_on }}</dd>
+    </dl>
+  </div></div>
+</div>
+
+<div class="alert alert-warning rounded-3 mt-3">
+  <strong>Be clear about the data.</strong> The training data is synthetic: we generated it from delivery rules (distance, hubs, traffic, weekends, delays) plus random noise.
+  A high R² here shows the pipeline works, not that real courier deliveries would be predicted this accurately.
+  Live traffic and courier history are not connected, so the prototype uses fixed assumptions for them.
+</div>
+{% endif %}
+
+<div class="card-lb mt-3">
+  <h5>The assistant's language model</h5>
+  <p class="mb-1">A TF-IDF and Logistic Regression classifier decides what each question is about, then the answer is built from your own parcel records.</p>
+  <p class="mb-0 text-soft">Trained on {{ nlu_stats.phrases }} example phrases across {{ nlu_stats.intents }} topics. Accuracy on phrases held out during 5-fold cross-validation: <strong>{{ (nlu_stats.cv_accuracy * 100)|round(1) }}%</strong>. More example phrases would raise it.</p>
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% if m %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script>
+  const imp = {{ m.importances|tojson }};
+  new Chart(document.getElementById("imp"), {
+    type: "bar",
+    data: { labels: Object.keys(imp),
+            datasets: [{ data: Object.values(imp).map(v => Math.round(v * 1000) / 10), backgroundColor: "#3B5BFF", borderRadius: 6 }] },
+    options: { indexAxis: "y", plugins: { legend: { display: false } },
+               scales: { x: { title: { display: true, text: "Importance (%)" } } } }
+  });
+</script>
+{% endif %}
+{% endblock %}

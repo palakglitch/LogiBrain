@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Profile{% endblock %}
+{% block content %}
+<h2>Your profile</h2>
+<p class="text-soft">{{ stats.parcels }} parcels tracked, {{ stats.delivered }} delivered, {{ stats.addresses }} saved addresses.</p>
+<div class="row g-3">
+  <div class="col-lg-6">
+    <form class="card-lb" method="post" action="{{ url_for('profile.update_details') }}" novalidate>
+      <h5>Your details</h5>
+      <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+      <div class="mb-3"><label class="form-label" for="name">Full name</label>
+        <input class="form-control" id="name" name="name" value="{{ current_user['name'] }}" required></div>
+      <div class="mb-3"><label class="form-label" for="email">Email</label>
+        <input class="form-control" id="email" value="{{ current_user['email'] }}" disabled>
+        <div class="form-text">Your email is your login, so it can't be changed here.</div></div>
+      <div class="mb-3"><label class="form-label" for="phone">Phone (10 digits)</label>
+        <input class="form-control" id="phone" name="phone" inputmode="numeric" maxlength="10" value="{{ current_user['phone'] }}" required></div>
+      <button class="btn btn-lb" type="submit">Save details</button>
+    </form>
+  </div>
+  <div class="col-lg-6">
+    <form class="card-lb" method="post" action="{{ url_for('profile.change_password') }}" novalidate>
+      <h5>Change password</h5>
+      <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+      <div class="mb-3"><label class="form-label" for="current">Current password</label>
+        <input class="form-control" type="password" id="current" name="current" required autocomplete="current-password"></div>
+      <div class="mb-3"><label class="form-label" for="new">New password</label>
+        <input class="form-control" type="password" id="new" name="new" required autocomplete="new-password">
+        <div class="form-text">At least 8 characters, with a letter and a number.</div></div>
+      <div class="mb-3"><label class="form-label" for="confirm">Confirm new password</label>
+        <input class="form-control" type="password" id="confirm" name="confirm" required autocomplete="new-password"></div>
+      <button class="btn btn-lb" type="submit">Change password</button>
+    </form>
+  </div>
+</div>
+{% endblock %}
